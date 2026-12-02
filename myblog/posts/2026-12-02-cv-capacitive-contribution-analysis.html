@@ -1,0 +1,350 @@
+
+
+
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="整理不同扫速的循环伏安（CV）数据时，数据导入、电容贡献分析、峰值 b 拟合和绘图数据整理往往需要来回切换工具。我把这些操作放进了一个 Windows 桌面软件：CV Mechanism Analyzer（CV 赝电容自动拟合软件）。这篇文章按随软件提供的快速使用说明，介绍从启动到导出、再到 Origin 作图的...">
+  <meta name="color-scheme" content="light dark">
+  <title>我做了一个 CV 赝电容自动拟合软件：从数据导入到 Origin 作图 · Alen's blog</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #eef2f7;
+      --paper: #ffffff;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #dfe6ef;
+      --accent: #2878d0;
+      --accent-soft: #e9f2ff;
+      --shadow: 0 24px 70px rgba(31, 52, 82, .11);
+      --body-font: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+      --heading-font: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: clamp(18px, 4vw, 56px) 18px 28px;
+      background: var(--page);
+      color: var(--ink);
+      font-family: var(--body-font);
+      line-height: 1.75;
+      transition: background-color .25s ease, color .25s ease;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .site-wrap { width: min(100%, 940px); margin: 0 auto; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 auto 18px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .brand { color: var(--ink); font-weight: 750; letter-spacing: -.03em; }
+    .top-links { display: flex; gap: 18px; }
+    .top-links a { color: var(--muted); }
+    .post-frame {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .post-header { padding: clamp(28px, 6vw, 64px) clamp(24px, 7vw, 76px) 30px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 18px;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { width: 22px; height: 2px; background: currentColor; content: ""; }
+    h1, h2, h3 { font-family: var(--heading-font); }
+    h1 {
+      max-width: 780px;
+      margin: 0;
+      font-size: clamp(2.25rem, 7vw, 4.7rem);
+      line-height: 1.1;
+      letter-spacing: -.055em;
+      text-wrap: balance;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .meta-item {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 4px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+    .post-content {
+      padding: 4px clamp(24px, 7vw, 76px) clamp(32px, 6vw, 64px);
+      color: var(--ink);
+      font-size: 1.04rem;
+      line-height: 1.9;
+      overflow-wrap: anywhere;
+    }
+    .post-content > :first-child { margin-top: 0; }
+    .post-content h2 {
+      margin: 2.3em 0 .8em;
+      padding-bottom: .4em;
+      border-bottom: 1px solid var(--line);
+      font-size: clamp(1.4rem, 4vw, 1.9rem);
+      line-height: 1.3;
+      letter-spacing: -.035em;
+    }
+    .post-content h3 { margin: 1.8em 0 .6em; font-size: 1.25rem; }
+    .post-content p { margin: 0 0 1.15em; }
+    .post-content ul, .post-content ol { padding-left: 1.5em; margin: .8em 0 1.4em; }
+    .post-content li { padding-left: .25em; margin: .45em 0; }
+    .post-content li::marker { color: var(--accent); }
+    .post-content strong { color: var(--accent); font-weight: 750; }
+    .post-content blockquote {
+      margin: 1.8em 0;
+      padding: .9em 1.2em;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 14px 14px 0;
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+    .post-content blockquote p:last-child { margin-bottom: 0; }
+    .post-content img { display: block; max-width: 100%; height: auto; margin: 1.6em auto; border-radius: 14px; }
+    .post-content pre {
+      overflow-x: auto;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--page) 75%, var(--paper));
+      font-size: .9rem;
+      line-height: 1.65;
+    }
+    .post-content code { padding: .15em .4em; border-radius: 5px; background: var(--accent-soft); font-size: .9em; }
+    .post-content pre code { padding: 0; background: transparent; }
+    .article-end {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 20px clamp(24px, 7vw, 76px);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .site-footer { padding: 22px 4px 0; color: var(--muted); font-size: .82rem; text-align: center; }
+    .site-footer a { color: inherit; }
+
+    /* 纸感编辑部：暖纸色、衬线标题、居中刊物式版面。 */
+    .theme-editorial {
+      --page: #e9e4d9;
+      --paper: #fbf8f0;
+      --ink: #302a23;
+      --muted: #817566;
+      --line: #ded5c5;
+      --accent: #a64b35;
+      --accent-soft: #f2e8dd;
+      --shadow: 0 18px 55px rgba(61, 45, 28, .09);
+      --body-font: Georgia, "Songti SC", "SimSun", serif;
+      --heading-font: Georgia, "Songti SC", "SimSun", serif;
+    }
+    .theme-editorial .topbar { font-family: var(--body-font); }
+    .theme-editorial .post-frame { border-radius: 4px; }
+    .theme-editorial .post-header { text-align: center; }
+    .theme-editorial .eyebrow { justify-content: center; letter-spacing: .2em; }
+    .theme-editorial .eyebrow::before { display: none; }
+    .theme-editorial h1 { max-width: 720px; margin: 0 auto; font-size: clamp(2.5rem, 8vw, 5rem); font-weight: 500; letter-spacing: -.04em; }
+    .theme-editorial .meta { justify-content: center; font-family: var(--body-font); }
+    .theme-editorial .meta-item { border: 0; border-radius: 0; background: transparent; }
+    .theme-editorial .post-content { max-width: 760px; margin: 0 auto; font-size: 1.12rem; line-height: 2.05; }
+    .theme-editorial .post-content h2 { border-bottom: 1px solid var(--ink); font-weight: 500; }
+    .theme-editorial .post-content blockquote { border-left-width: 2px; border-radius: 0; font-style: italic; }
+
+    /* 夜色终端：适合技术笔记和代码记录。 */
+    .theme-terminal {
+      color-scheme: dark;
+      --page: #0b1016;
+      --paper: #111923;
+      --ink: #d9e5ee;
+      --muted: #8496a5;
+      --line: #263541;
+      --accent: #a3e635;
+      --accent-soft: #1b2a20;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .35);
+      --body-font: "Cascadia Code", Consolas, "Microsoft YaHei", monospace;
+      --heading-font: "Cascadia Code", Consolas, "Microsoft YaHei", monospace;
+    }
+    .theme-terminal .post-frame { border-radius: 16px; }
+    .theme-terminal .post-header { border-bottom: 1px solid var(--line); }
+    .theme-terminal .eyebrow { letter-spacing: .06em; }
+    .theme-terminal .eyebrow::before { width: 8px; height: 8px; border-radius: 50%; }
+    .theme-terminal h1 { font-size: clamp(1.8rem, 5vw, 3.35rem); letter-spacing: -.07em; }
+    .theme-terminal h1::before { color: var(--accent); content: "> "; }
+    .theme-terminal .meta-item { border-radius: 6px; background: #17232d; color: var(--muted); }
+    .theme-terminal .post-content h2 { border-bottom: 1px dashed var(--line); color: var(--accent); }
+    .theme-terminal .post-content h2::before { content: "## "; color: var(--muted); }
+    .theme-terminal .post-content strong { color: var(--accent); }
+    .theme-terminal .post-content blockquote { border-radius: 0 8px 8px 0; }
+    .theme-terminal .article-end { border-top-style: dashed; }
+
+    /* 瑞士极简：大字号、硬朗网格和一抹红色强调。 */
+    .theme-swiss {
+      --page: #f4f4f1;
+      --paper: #fdfdfb;
+      --ink: #171717;
+      --muted: #666;
+      --line: #c9c9c4;
+      --accent: #e44432;
+      --accent-soft: #f8e9e5;
+      --shadow: none;
+      --body-font: Arial, "Microsoft YaHei", sans-serif;
+      --heading-font: Arial, "Microsoft YaHei", sans-serif;
+    }
+    .theme-swiss .post-frame { border: 0; border-top: 8px solid var(--ink); border-radius: 0; }
+    .theme-swiss .post-header { padding-bottom: 24px; }
+    .theme-swiss .eyebrow { letter-spacing: .18em; }
+    .theme-swiss h1 { max-width: 760px; font-size: clamp(2.7rem, 9vw, 6rem); font-weight: 850; line-height: .98; }
+    .theme-swiss .meta-item { border: 0; border-radius: 0; background: transparent; padding-left: 0; }
+    .theme-swiss .post-content { border-top: 1px solid var(--ink); font-size: 1.05rem; }
+    .theme-swiss .post-content h2 { border-bottom: 2px solid var(--ink); }
+    .theme-swiss .post-content blockquote { border-radius: 0; }
+
+    @media (max-width: 620px) {
+      body { padding: 14px 12px 22px; }
+      .topbar { align-items: flex-start; }
+      .top-links { gap: 12px; font-size: .82rem; }
+      .post-frame { border-radius: 20px; }
+      .theme-editorial .post-frame { border-radius: 4px; }
+      .theme-terminal .post-frame { border-radius: 12px; }
+      .theme-swiss .post-frame { border-radius: 0; }
+      .post-content { font-size: 1rem; }
+      .article-end { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body class="theme-terminal">
+  <div class="site-wrap">
+    <nav class="topbar" aria-label="主导航">
+      <a class="brand" href="../index.html">Alen 的博客</a>
+      <div class="top-links">
+        <a href="../all-posts.html">所有文章</a>
+        <a href="../about.html">关于</a>
+      </div>
+    </nav>
+
+    <main class="post-frame">
+      <header class="post-header">
+        <p class="eyebrow">夜色终端 · 技术</p>
+        <h1>我做了一个 CV 赝电容自动拟合软件：从数据导入到 Origin 作图</h1>
+        <div class="meta">
+          <span class="meta-item">2026年12月02日</span>
+          <span class="meta-item">Alen</span>
+        </div>
+      </header>
+
+      <article class="post-content">
+        <p>整理不同扫速的循环伏安（CV）数据时，数据导入、电容贡献分析、峰值 b 拟合和绘图数据整理往往需要来回切换工具。我把这些操作放进了一个 Windows 桌面软件：<strong>CV Mechanism Analyzer（CV 赝电容自动拟合软件）</strong>。这篇文章按随软件提供的快速使用说明，介绍从启动到导出、再到 Origin 作图的基本流程。</p>
+
+<h2 id="下载与启动">下载与启动</h2>
+
+<p>软件已放到<a href="../downloads.html">资源下载页</a>，也可以直接通过<a href="https://pan.baidu.com/s/1evTGcJVUwJRZI_q-MhCesg?pwd=933y">百度网盘下载</a>。</p>
+
+<ul>
+  <li>压缩包：<strong>CV 赝电容自动拟合软件.zip</strong></li>
+  <li>提取码：<strong>933y</strong></li>
+  <li>运行环境：<strong>64 位 Windows</strong>，支持离线使用，无需另外安装 Python。</li>
+</ul>
+
+<p>下载并解压后，双击 <code class="language-plaintext highlighter-rouge">CVMechanism.exe</code> 启动程序。</p>
+
+<h2 id="导入数据先核对扫速和单位">导入数据，先核对扫速和单位</h2>
+
+<p>点击「导入数据」，或者直接把 CSV、TXT、Excel 原始 CV 文件拖入窗口。</p>
+
+<p>导入后，请先核对程序识别的扫速和单位。如果自动识别不正确，可以使用「手动指定列」来指定对应的数据列，再进行分析。</p>
+
+<h2 id="一键分析与电容贡献查看">一键分析与电容贡献查看</h2>
+
+<p>点击「一键分析」后，在「电容贡献」中切换扫速，即可查看对应的橙色电容区域及占比。</p>
+
+<p>软件默认使用<strong>连续回线宽度拟合</strong>。在比较不同扫速的结果时，可以逐一切换查看，确认当前展示的曲线和占比对应哪一组数据。</p>
+
+<h2 id="峰值-b-分析支持手动选点">峰值 b 分析：支持手动选点</h2>
+
+<p>峰值 b 分析支持手动选点。使用时需要注意：<strong>同一峰组至少需要三个不同扫速的有效点，才能进行拟合</strong>。</p>
+
+<p>因此，准备数据时要保留各个扫速的信息；选点后也应检查峰组中的有效点是否满足这个条件。</p>
+
+<h2 id="导出-excel图件与报告">导出 Excel、图件与报告</h2>
+
+<p>通过「导出」菜单，可以保存 Excel、图件或报告。保存完成后，界面左下角会显示绿色的「导出完成」，可据此确认本次保存操作已经结束。</p>
+
+<p>如果后续还要在 Origin 中调整图形，可以先导出 Excel，再按下面的列结构作图。</p>
+
+<h2 id="在-origin-中绘制-cv-与电容贡献区域">在 Origin 中绘制 CV 与电容贡献区域</h2>
+
+<p>「CV 与电容贡献」Excel 的首张表按扫速提供两对 XY 数据：一对用于 CV 曲线，另一对用于橙色区域轮廓。</p>
+
+<p>在 Origin 中导入后，按对应的 XY 列绘图，并<strong>按行序连线，空行处断开</strong>。整理表格时应保留这些空行，以便按导出数据中的分段方式绘制轮廓。</p>
+
+<p>第二张表提供<strong>经典 K1 Tool 对照数据</strong>，需要对照时可以单独查看。默认的连续回线宽度拟合与这张对照表应按各自标注使用。</p>
+
+<h2 id="在-origin-中绘制-b-值拟合图">在 Origin 中绘制 b 值拟合图</h2>
+
+<p>打开 b 值 Excel，选择首张表「Origin 双对数拟合」：</p>
+
+<ol>
+  <li>将 <strong>B 列设为 X</strong>。</li>
+  <li>将每个峰组的<strong>实测 log 电流</strong>绘制为散点。</li>
+  <li>将同一峰组的<strong>拟合 log 电流</strong>绘制为直线。</li>
+  <li>坐标轴使用<strong>线性刻度</strong>。</li>
+</ol>
+
+<p>这里用于绘图的列已经是 log 数据，应按说明使用线性坐标轴，避免再次设置对数刻度。</p>
+
+<h2 id="一次完整的使用流程">一次完整的使用流程</h2>
+
+<p>解压并启动程序 → 导入 CV 数据 → 核对扫速、单位及数据列 → 点击「一键分析」→ 按扫速查看电容贡献 → 按需手动选择峰值点并拟合 b 值 → 导出结果 → 在 Origin 中继续作图。</p>
+
+<p>这款工具希望减少重复的数据整理步骤，让分析和导出更连贯。本文介绍的是快速使用流程，具体操作可结合软件随附的「快速使用说明.txt」核对。</p>
+
+<p>软件作者：<strong>Alen.Turing</strong>。更多工具和文章可见<a href="https://alenturing.github.io/myblog/">个人主页</a>。</p>
+
+      </article>
+
+      <footer class="article-end">
+        <span>写于 2026-12-02</span>
+        <a href="../all-posts.html">← 返回文章列表</a>
+      </footer>
+    </main>
+
+    <footer class="site-footer">
+      © 2026 Alen Turing · <a href="../index.html">Alen's blog</a>
+    </footer>
+  </div>
+</body>
+</html>
