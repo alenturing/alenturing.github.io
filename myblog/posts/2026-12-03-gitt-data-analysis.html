@@ -1,0 +1,425 @@
+
+
+
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="整理 GITT 测试数据时，需要从电位记录中区分脉冲和静置过程，再结合实验参数计算扩散系数，最后整理绘图表格。为了把这些步骤放在一起，我开发了 GITT 自动数据处理软件。这篇文章根据「GITT 数据分析 1.3.0」随附的使用说明，介绍数据导入、参数填写、计算方法和结果导出。">
+  <meta name="color-scheme" content="light dark">
+  <title>我做了一个 GITT 自动数据处理软件：从原始数据到扩散系数与 Origin 作图 · Alen's blog</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #eef2f7;
+      --paper: #ffffff;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #dfe6ef;
+      --accent: #2878d0;
+      --accent-soft: #e9f2ff;
+      --shadow: 0 24px 70px rgba(31, 52, 82, .11);
+      --body-font: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+      --heading-font: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: clamp(18px, 4vw, 56px) 18px 28px;
+      background: var(--page);
+      color: var(--ink);
+      font-family: var(--body-font);
+      line-height: 1.75;
+      transition: background-color .25s ease, color .25s ease;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .site-wrap { width: min(100%, 940px); margin: 0 auto; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 auto 18px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .brand { color: var(--ink); font-weight: 750; letter-spacing: -.03em; }
+    .top-links { display: flex; gap: 18px; }
+    .top-links a { color: var(--muted); }
+    .post-frame {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .post-header { padding: clamp(28px, 6vw, 64px) clamp(24px, 7vw, 76px) 30px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 18px;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { width: 22px; height: 2px; background: currentColor; content: ""; }
+    h1, h2, h3 { font-family: var(--heading-font); }
+    h1 {
+      max-width: 780px;
+      margin: 0;
+      font-size: clamp(2.25rem, 7vw, 4.7rem);
+      line-height: 1.1;
+      letter-spacing: -.055em;
+      text-wrap: balance;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .meta-item {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 4px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+    .post-content {
+      padding: 4px clamp(24px, 7vw, 76px) clamp(32px, 6vw, 64px);
+      color: var(--ink);
+      font-size: 1.04rem;
+      line-height: 1.9;
+      overflow-wrap: anywhere;
+    }
+    .post-content > :first-child { margin-top: 0; }
+    .post-content h2 {
+      margin: 2.3em 0 .8em;
+      padding-bottom: .4em;
+      border-bottom: 1px solid var(--line);
+      font-size: clamp(1.4rem, 4vw, 1.9rem);
+      line-height: 1.3;
+      letter-spacing: -.035em;
+    }
+    .post-content h3 { margin: 1.8em 0 .6em; font-size: 1.25rem; }
+    .post-content p { margin: 0 0 1.15em; }
+    .post-content ul, .post-content ol { padding-left: 1.5em; margin: .8em 0 1.4em; }
+    .post-content li { padding-left: .25em; margin: .45em 0; }
+    .post-content li::marker { color: var(--accent); }
+    .post-content strong { color: var(--accent); font-weight: 750; }
+    .post-content blockquote {
+      margin: 1.8em 0;
+      padding: .9em 1.2em;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 14px 14px 0;
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+    .post-content blockquote p:last-child { margin-bottom: 0; }
+    .post-content img { display: block; max-width: 100%; height: auto; margin: 1.6em auto; border-radius: 14px; }
+    .post-content pre {
+      overflow-x: auto;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--page) 75%, var(--paper));
+      font-size: .9rem;
+      line-height: 1.65;
+    }
+    .post-content code { padding: .15em .4em; border-radius: 5px; background: var(--accent-soft); font-size: .9em; }
+    .post-content pre code { padding: 0; background: transparent; }
+    .article-end {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 20px clamp(24px, 7vw, 76px);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .site-footer { padding: 22px 4px 0; color: var(--muted); font-size: .82rem; text-align: center; }
+    .site-footer a { color: inherit; }
+
+    /* 纸感编辑部：暖纸色、衬线标题、居中刊物式版面。 */
+    .theme-editorial {
+      --page: #e9e4d9;
+      --paper: #fbf8f0;
+      --ink: #302a23;
+      --muted: #817566;
+      --line: #ded5c5;
+      --accent: #a64b35;
+      --accent-soft: #f2e8dd;
+      --shadow: 0 18px 55px rgba(61, 45, 28, .09);
+      --body-font: Georgia, "Songti SC", "SimSun", serif;
+      --heading-font: Georgia, "Songti SC", "SimSun", serif;
+    }
+    .theme-editorial .topbar { font-family: var(--body-font); }
+    .theme-editorial .post-frame { border-radius: 4px; }
+    .theme-editorial .post-header { text-align: center; }
+    .theme-editorial .eyebrow { justify-content: center; letter-spacing: .2em; }
+    .theme-editorial .eyebrow::before { display: none; }
+    .theme-editorial h1 { max-width: 720px; margin: 0 auto; font-size: clamp(2.5rem, 8vw, 5rem); font-weight: 500; letter-spacing: -.04em; }
+    .theme-editorial .meta { justify-content: center; font-family: var(--body-font); }
+    .theme-editorial .meta-item { border: 0; border-radius: 0; background: transparent; }
+    .theme-editorial .post-content { max-width: 760px; margin: 0 auto; font-size: 1.12rem; line-height: 2.05; }
+    .theme-editorial .post-content h2 { border-bottom: 1px solid var(--ink); font-weight: 500; }
+    .theme-editorial .post-content blockquote { border-left-width: 2px; border-radius: 0; font-style: italic; }
+
+    /* 夜色终端：适合技术笔记和代码记录。 */
+    .theme-terminal {
+      color-scheme: dark;
+      --page: #0b1016;
+      --paper: #111923;
+      --ink: #d9e5ee;
+      --muted: #8496a5;
+      --line: #263541;
+      --accent: #a3e635;
+      --accent-soft: #1b2a20;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .35);
+      --body-font: "Cascadia Code", Consolas, "Microsoft YaHei", monospace;
+      --heading-font: "Cascadia Code", Consolas, "Microsoft YaHei", monospace;
+    }
+    .theme-terminal .post-frame { border-radius: 16px; }
+    .theme-terminal .post-header { border-bottom: 1px solid var(--line); }
+    .theme-terminal .eyebrow { letter-spacing: .06em; }
+    .theme-terminal .eyebrow::before { width: 8px; height: 8px; border-radius: 50%; }
+    .theme-terminal h1 { font-size: clamp(1.8rem, 5vw, 3.35rem); letter-spacing: -.07em; }
+    .theme-terminal h1::before { color: var(--accent); content: "> "; }
+    .theme-terminal .meta-item { border-radius: 6px; background: #17232d; color: var(--muted); }
+    .theme-terminal .post-content h2 { border-bottom: 1px dashed var(--line); color: var(--accent); }
+    .theme-terminal .post-content h2::before { content: "## "; color: var(--muted); }
+    .theme-terminal .post-content strong { color: var(--accent); }
+    .theme-terminal .post-content blockquote { border-radius: 0 8px 8px 0; }
+    .theme-terminal .article-end { border-top-style: dashed; }
+
+    /* 瑞士极简：大字号、硬朗网格和一抹红色强调。 */
+    .theme-swiss {
+      --page: #f4f4f1;
+      --paper: #fdfdfb;
+      --ink: #171717;
+      --muted: #666;
+      --line: #c9c9c4;
+      --accent: #e44432;
+      --accent-soft: #f8e9e5;
+      --shadow: none;
+      --body-font: Arial, "Microsoft YaHei", sans-serif;
+      --heading-font: Arial, "Microsoft YaHei", sans-serif;
+    }
+    .theme-swiss .post-frame { border: 0; border-top: 8px solid var(--ink); border-radius: 0; }
+    .theme-swiss .post-header { padding-bottom: 24px; }
+    .theme-swiss .eyebrow { letter-spacing: .18em; }
+    .theme-swiss h1 { max-width: 760px; font-size: clamp(2.7rem, 9vw, 6rem); font-weight: 850; line-height: .98; }
+    .theme-swiss .meta-item { border: 0; border-radius: 0; background: transparent; padding-left: 0; }
+    .theme-swiss .post-content { border-top: 1px solid var(--ink); font-size: 1.05rem; }
+    .theme-swiss .post-content h2 { border-bottom: 2px solid var(--ink); }
+    .theme-swiss .post-content blockquote { border-radius: 0; }
+
+    @media (max-width: 620px) {
+      body { padding: 14px 12px 22px; }
+      .topbar { align-items: flex-start; }
+      .top-links { gap: 12px; font-size: .82rem; }
+      .post-frame { border-radius: 20px; }
+      .theme-editorial .post-frame { border-radius: 4px; }
+      .theme-terminal .post-frame { border-radius: 12px; }
+      .theme-swiss .post-frame { border-radius: 0; }
+      .post-content { font-size: 1rem; }
+      .article-end { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body class="theme-terminal">
+  <div class="site-wrap">
+    <nav class="topbar" aria-label="主导航">
+      <a class="brand" href="../index.html">Alen 的博客</a>
+      <div class="top-links">
+        <a href="../all-posts.html">所有文章</a>
+        <a href="../about.html">关于</a>
+      </div>
+    </nav>
+
+    <main class="post-frame">
+      <header class="post-header">
+        <p class="eyebrow">夜色终端 · 技术</p>
+        <h1>我做了一个 GITT 自动数据处理软件：从原始数据到扩散系数与 Origin 作图</h1>
+        <div class="meta">
+          <span class="meta-item">2026年12月03日</span>
+          <span class="meta-item">Alen</span>
+        </div>
+      </header>
+
+      <article class="post-content">
+        <p>整理 GITT 测试数据时，需要从电位记录中区分脉冲和静置过程，再结合实验参数计算扩散系数，最后整理绘图表格。为了把这些步骤放在一起，我开发了 <strong>GITT 自动数据处理软件</strong>。这篇文章根据「GITT 数据分析 1.3.0」随附的使用说明，介绍数据导入、参数填写、计算方法和结果导出。</p>
+
+<h2 id="下载与启动">下载与启动</h2>
+
+<p>软件已加入<a href="../downloads.html">资源下载页</a>，也可以直接通过<a href="https://pan.baidu.com/s/1sFr2koblO5kW8L9ULyqkcw?pwd=gpaw">百度网盘下载</a>。</p>
+
+<ul>
+  <li>压缩包：<strong>GITT数据处理软件.zip</strong></li>
+  <li>提取码：<strong>gpaw</strong></li>
+  <li>本文对应版本：<strong>1.3.0</strong></li>
+  <li>运行环境：<strong>64 位 Windows</strong>，无需另外安装 Python。</li>
+</ul>
+
+<p>下载并解压后，双击 <code class="language-plaintext highlighter-rouge">GITT.exe</code> 启动。完整说明可以在软件右上角打开。</p>
+
+<h2 id="导入蓝电新威或-excel-数据">导入蓝电、新威或 Excel 数据</h2>
+
+<p>把一个测试数据文件拖入窗口，或者点击「拖入或打开测试数据」。软件支持的导入格式包括：</p>
+
+<ul>
+  <li>蓝电：<code class="language-plaintext highlighter-rouge">.cex</code></li>
+  <li>新威：<code class="language-plaintext highlighter-rouge">.nda</code>、<code class="language-plaintext highlighter-rouge">.ndax</code></li>
+  <li>Excel 明细：<code class="language-plaintext highlighter-rouge">.xlsx</code></li>
+</ul>
+
+<p>Excel 明细需要包含<strong>电压</strong>，并且还要包含<strong>工步状态或带正负号的电流</strong>，以供软件识别测试过程。如果原始文件无法读取，可以先用蓝电或新威软件导出 Excel 明细，再导入处理。</p>
+
+<p>导入后，选择要分析的工作表和循环，填写实际实验参数，再点击「计算并绘图」。</p>
+
+<h2 id="参数填写先确认含义和单位">参数填写：先确认含义和单位</h2>
+
+<p>实验参数决定计算采用的时间、材料和电极信息。软件中的参数含义如下：</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>参数</th>
+      <th>单位</th>
+      <th>填写说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>静置时长</td>
+      <td>s</td>
+      <td>相邻脉冲之间的静置时间</td>
+    </tr>
+    <tr>
+      <td>τ</td>
+      <td>s</td>
+      <td>单次恒流脉冲时长</td>
+    </tr>
+    <tr>
+      <td>mB</td>
+      <td>g</td>
+      <td>活性材料质量</td>
+    </tr>
+    <tr>
+      <td>MB</td>
+      <td>g/mol</td>
+      <td>活性材料摩尔质量，可选择材料预设</td>
+    </tr>
+    <tr>
+      <td>Vm</td>
+      <td>cm³/mol</td>
+      <td>摩尔体积，默认按约定取 1，可改为实测或计算值</td>
+    </tr>
+    <tr>
+      <td>S</td>
+      <td>cm²</td>
+      <td>计算采用的电极面积</td>
+    </tr>
+    <tr>
+      <td>记录间隔</td>
+      <td>s</td>
+      <td>用于没有测试时间列的 Excel；留空时由软件估算</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>质量单位是 g。</strong>例如，活性材料质量为 <strong>1.38 mg</strong> 时，<code class="language-plaintext highlighter-rouge">mB</code> 应填写 <strong>0.00138</strong>。</p>
+
+<p>使用说明列出的摩尔质量预设包括 NCM811：97.28 g/mol、MnO₂：86.94 g/mol、V₂O₅：181.88 g/mol。选择预设时请核对实际材料。<code class="language-plaintext highlighter-rouge">Vm</code> 的默认值 1 是软件采用的约定值，使用时应确认是否需要替换为对应材料的实测或计算值。</p>
+
+<h2 id="软件如何计算扩散系数">软件如何计算扩散系数</h2>
+
+<p>按本版使用说明，软件采用下式计算扩散系数，单位为 <strong>cm²/s</strong>：</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>D = [4 / (π × τ)] × [mB × Vm / (MB × S)]² × (ΔEs / ΔEt)²
+</code></pre></div></div>
+
+<p>其中，<code class="language-plaintext highlighter-rouge">τ</code> 是单次恒流脉冲时长，<code class="language-plaintext highlighter-rouge">mB</code>、<code class="language-plaintext highlighter-rouge">MB</code>、<code class="language-plaintext highlighter-rouge">Vm</code> 和 <code class="language-plaintext highlighter-rouge">S</code> 对应上表中的实验参数。电位差按以下方式取值：</p>
+
+<ul>
+  <li><strong>ΔEs：</strong>脉冲前后静置末端的电位差。</li>
+  <li><strong>ΔEt：</strong>通电后首个采样点到脉冲末端的电位差。</li>
+</ul>
+
+<p>对于<strong>缺少独立静置工步的 RateD / RateC 表</strong>，软件使用同向相邻脉冲起点近似 ΔEs，并在导出明细中标注所用方法。查看这类数据的结果时，可以结合明细核对该脉冲采用的是哪一种取值方式。</p>
+
+<p>这里介绍的是本版软件的计算定义和操作方式；实际使用时，请先核对输入参数及数据是否对应自己的实验条件。</p>
+
+<h2 id="查看电位与扩散系数曲线">查看电位与扩散系数曲线</h2>
+
+<p>软件默认显示原始电位，可以按需要切换「双轴」「仅电位」或「仅扩散系数」。</p>
+
+<p>在对应 Y 轴的刻度附近上下拖动，可以平移该轴；滚轮用于缩放，双击可恢复自动范围。导出图像前，可以先调整到需要展示的轴范围。</p>
+
+<h2 id="导出-excel电位和扩散点分别整理">导出 Excel：电位和扩散点分别整理</h2>
+
+<p>导出前，先选择「导出 X」的类型。Excel 和 Origin 均可使用<strong>测试序号、归一化时间（%）或测试时间（s）</strong>。</p>
+
+<p>Excel 的 <code class="language-plaintext highlighter-rouge">Sheet1</code> 按两组 XY 数据组织：</p>
+
+<ul>
+  <li><strong>A:B：</strong>原始电位的 X1/Y1。</li>
+  <li><strong>C:D：</strong>有效扩散点的 X2/Y2，其中 <strong>Y2 为 log₁₀D</strong>。</li>
+</ul>
+
+<p>绘图时需要留意，扩散点导出的 Y2 已经是对数值。<code class="language-plaintext highlighter-rouge">Sheet2</code> 保存数据来源、实验参数和脉冲明细，可用于核对计算设置以及各脉冲的取值方式。</p>
+
+<h2 id="导出-origin-工程图片和明细">导出 Origin 工程、图片和明细</h2>
+
+<p>如果希望在 Origin 中继续调整图形，可以导出 <strong>OPJU</strong>。工程包含可编辑的工作表和双 Y 轴图；<strong>导出电脑需要安装并注册 Origin</strong>，第一次导出还包含启动 Origin 的时间。</p>
+
+<p>其他导出格式按用途选择：</p>
+
+<ul>
+  <li><strong>PNG / PDF：</strong>保存当前图像和轴范围。</li>
+  <li><strong>CSV：</strong>保存脉冲明细。</li>
+</ul>
+
+<p>需要复核参数和数据来源时，可以保留 Excel；需要继续编辑双轴图时，可以使用 OPJU；需要分享当前图形时，可以导出 PNG 或 PDF。</p>
+
+<h2 id="从导入到导出的操作顺序">从导入到导出的操作顺序</h2>
+
+<p>解压并启动 <code class="language-plaintext highlighter-rouge">GITT.exe</code> → 导入测试文件 → 选择工作表和循环 → 核对质量、脉冲时长及其他实验参数 → 点击「计算并绘图」→ 选择显示方式并调整轴范围 → 选择导出 X 类型 → 保存表格、图像或 Origin 工程。</p>
+
+<p>软件希望减少手动拆分脉冲、整理参数和搬运绘图数据的重复操作，同时通过导出明细保留核对依据。软件下载入口见<a href="../downloads.html">资源下载页</a>。</p>
+
+<p>软件作者：<strong>alenturing</strong>。更多工具与文章可见<a href="https://alenturing.github.io/myblog/">个人主页</a>。</p>
+
+      </article>
+
+      <footer class="article-end">
+        <span>写于 2026-12-03</span>
+        <a href="../all-posts.html">← 返回文章列表</a>
+      </footer>
+    </main>
+
+    <footer class="site-footer">
+      © 2026 Alen Turing · <a href="../index.html">Alen's blog</a>
+    </footer>
+  </div>
+</body>
+</html>
