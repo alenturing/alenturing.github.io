@@ -200,6 +200,7 @@
                 <div class="details">
                     <span class="detail-item">💧 <span id="humidity">--%</span></span>
                     <span class="detail-item">🌪️ <span id="wind">--km/h</span></span>
+                    <span class="detail-item">🍃 <span id="aqi">AQI --</span></span>
                 </div>
             </div>
         </div>
@@ -274,6 +275,25 @@
         }
         getWeather();
         setInterval(getWeather, 600000);
+        async function getAirQuality() {
+            const aqiElement = document.getElementById('aqi');
+            try {
+                const res = await fetch(`https://devapi.qweather.com/v7/air/now?location=101220101&key=${WEATHER_API_KEY}`);
+                if (!res.ok) throw new Error('空气质量请求失败');
+                const data = await res.json();
+                const aqiValue = data.now?.aqi;
+                if (data.code !== '200' || aqiValue == null || String(aqiValue).trim() === '' || !Number.isFinite(Number(aqiValue)) || Number(aqiValue) < 0) {
+                    throw new Error('空气质量数据不可用');
+                }
+                const category = data.now.category ? ` ${data.now.category}` : '';
+                aqiElement.textContent = `AQI ${aqiValue}${category}`;
+            } catch (error) {
+                console.error('空气质量获取失败:', error);
+                aqiElement.textContent = 'AQI 暂不可用';
+            }
+        }
+        getAirQuality();
+        setInterval(getAirQuality, 600000);
     </script>
 
     <!-- USTC -->
